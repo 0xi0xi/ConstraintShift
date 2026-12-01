@@ -1,0 +1,35 @@
+<mujoco model="constraintshift_zu7">
+  <compiler angle="radian"/>
+  <include file="technology_core_resources.xml"/>
+
+  <statistic center="0 -0.05 0.46" extent="1"/>
+  <visual>
+    <global azimuth="225" elevation="-17"/>
+    <headlight ambient="0.35 0.35 0.35" diffuse="0.48 0.48 0.48"/>
+  </visual>
+
+  <asset>
+    <model name="zu7" file="jaka_zu7.xml"/>
+  </asset>
+
+  <worldbody>
+    <light name="work_light" pos="0.6 0.8 2.2" dir="-0.25 -0.35 -1" diffuse="0.35 0.35 0.35"/>
+    <geom name="floor" type="plane" size="0 0 0.15" rgba="0.33 0.37 0.41 1"/>
+
+    <!-- 初始装配柱端面中心 E 在机械臂基座坐标系中的位置，单位为米。 -->
+    <frame name="core_mounting_frame" pos="-0.12 -0.1 0.4">
+      <include file="technology_core_body.xml"/>
+    </frame>
+
+    <!-- Zu7 基座的原点和坐标轴与世界系重合。 -->
+    <frame name="zu7_mounting_frame" pos="0 0 0">
+      <attach model="zu7" body="base" prefix="zu7_"/>
+    </frame>
+  </worldbody>
+
+  <keyframe>
+    <!-- 前三项为科技核心关节。Zu7 角度为 -180、-150、-150、90、-90、0 度。
+         J2 用限位内的等效角 +210 度表示，qpos 中的角度以弧度填写。 -->
+    <key name="inspection" qpos="0 0 0 -3.141592653589793 2.58 -2.617993877991494 1.570796326794897 -1.570796326794897 0"/>
+  </keyframe>
+</mujoco>

@@ -1,7 +1,6 @@
 import unittest
 from math import pi
 from pathlib import Path
-from xml.etree import ElementTree
 
 import mujoco
 
@@ -68,12 +67,15 @@ class TechnologyCoreLocksTest(unittest.TestCase):
         self.assertTrue(data.eq_active[model.equality("core_lock_q_start").id])
 
     def test_other_constraints_and_simulation_states_are_isolated(self) -> None:
-        tree = ElementTree.parse(MODEL_PATH)
-        outside_constraint = ElementTree.Element(
-            "joint", {"name": "other_lock", "joint1": Q_HINGE, "active": "true"}
+        spec = mujoco.MjSpec.from_file(str(MODEL_PATH))
+        spec.add_equality(
+            name="other_lock",
+            type=mujoco.mjtEq.mjEQ_JOINT,
+            objtype=mujoco.mjtObj.mjOBJ_JOINT,
+            name1=Q_HINGE,
+            active=True,
         )
-        tree.find("equality").insert(0, outside_constraint)
-        model = mujoco.MjModel.from_xml_string(ElementTree.tostring(tree.getroot(), encoding="unicode"))
+        model = spec.compile()
         locks = MujocoCoreLocks(model)
         first_run = mujoco.MjData(model)
         second_run = mujoco.MjData(model)

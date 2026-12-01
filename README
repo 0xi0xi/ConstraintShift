@@ -28,14 +28,20 @@ ConstraintShift/
 │       ├── env.py              # 复用装配任务和 MuJoCo 的 RL 环境
 │       └── policy.py           # 将训练后的策略接入残差修正接口
 ├── models/                     # MuJoCo XML 和机械臂、装配机构网格
-│   └── technology_core.xml      # 科技核心、装配柱和三个被动关节
+│   ├── assembly_scene.xml      # Zu7 与科技核心的组合场景和底座安装位姿
+│   ├── jaka_zu7.xml             # 节卡 Zu7 的六轴模型
+│   ├── jaka_zu7_meshes/         # 本地下载的节卡 STL 网格
+│   ├── technology_core.xml      # 科技核心单独预览
+│   ├── technology_core_body.xml # 科技核心、装配柱和三个被动关节
+│   └── technology_core_resources.xml # 共享网格、默认值与锁止约束
 ├── configs/
 │   ├── assembly.yaml           # 机构几何、固定位姿、阶段目标与切换判据
 │   └── control.yaml            # 力控增益、输出限制和残差修正范围
 ├── scripts/
+│   ├── fetch_jaka_zu7_meshes.py # 下载并校验节卡的官方网格
 │   ├── run_assembly.py         # 运行基线和后续闭环评估的入口
 │   ├── train_residual.py       # 训练残差策略的入口
-│   └── view_technology_core.py # 交互查看科技核心模型
+│   └── view_technology_core.py # 交互查看科技核心或组合场景
 ├── runs/                       # 每次实验的配置快照、轨迹和训练结果
 └── tests/
     └── test_technology_core_locks.py # 逐阶段验证科技核心关节锁止
@@ -48,6 +54,21 @@ ConstraintShift/
 `geometry.py` 根据销位姿与机构几何计算装配方向及两条旋转轴。`phases.py` 根据当前阶段与机器人反馈计算标称力控命令和阶段进度。`correction.py` 对启用阶段的残差做限幅并合成命令，控制器再生成机械臂指令，由 `mujoco_robot.py` 执行并推进仿真。基线使用零修正。
 
 四阶段按规则手册的装配流程执行。先插入 100 mm，再平移 100 mm，然后绕 P 轴上翻 90°，最后绕 Q 轴转到指定角度。状态机接收当前阶段的完成信号后推进。完成判据、超时和失败退出由后续装配循环接入。
+
+## 节卡 Zu7 组合场景
+
+`models/assembly_scene.xml` 加载现有科技核心和 `models/jaka_zu7.xml`。Zu7 的六轴坐标变换、限位、连杆质量和惯量来自节卡官方 URDF。七个 STL 同时用于外观和凸包碰撞。仿真用的关节阻尼为暂定值。 [节卡官方 Zu7 URDF](https://github.com/JAKARobotics/jaka_ros2/blob/1d8279cd6e23a84c60232d9f806f84a93006f2fc/src/jaka_description/urdf/jaka_zu7.urdf)
+
+从 `ConstraintShift/` 运行下面的命令。网格已经在本机下载并校验，新工作副本可用第一条命令获取。上游包的许可字段为 `TODO`，原始 STL 放在本地忽略目录。 [节卡模型包元数据](https://github.com/JAKARobotics/jaka_ros2/blob/1d8279cd6e23a84c60232d9f806f84a93006f2fc/src/jaka_description/package.xml)
+
+```bash
+../.venv/bin/python scripts/fetch_jaka_zu7_meshes.py
+../.venv/bin/python scripts/view_technology_core.py --assembly
+```
+
+`zu7_base` 的原点和坐标轴定义组合场景的世界系。`core_mounting_frame` 的 `pos` 指定科技核心初始柱端 `core_pin_tip` 在该坐标系中的位置。`zu7_flange` 是末端法兰参考站点，实际工具中心点待标定。`zu7_joint_1_torque` 到 `zu7_joint_6_torque` 接收六轴仿真力矩。
+
+组合预览从 `inspection` 关键帧启动。预览中关闭重力和地面碰撞，地面以半透明方式显示，以便查看延伸到地面以下的连杆。直接加载组合 XML 进行仿真时，重力和地面碰撞正常生效。
 
 ## 科技核心模型
 
@@ -63,7 +84,7 @@ ConstraintShift/
 
 尺寸以 RM2027 规则手册 V1.0.0 页脚第 79–82 页的侧视图、图 5-7 至图 5-9 和表 5-10 为依据，动作顺序见第 85–87 页的装配步骤。壳体采用凸碰撞几何，外轮廓按 307 mm 竖边、259 mm 斜边和图示约 30° 的斜边角建模，正面约宽 448.6 mm、高 566 mm。装配柱直径 36 mm、伸出 100 mm，MARK 灯图案外接尺寸为 80 × 80 mm。
 
-模型使用米和弧度，世界坐标与手册的装配坐标系 OXYZ 对齐。初始 `core_pin_tip` 对应 E 点，位于 `(-0.200, 0.200, 0.800)` m，站点局部 `+X` 沿柱向外。`core_pin_base` 对应柱根。接机械臂时需将站点位姿转换到机器人基座坐标系。
+独立科技核心模型使用米和弧度，世界坐标与手册的装配坐标系 OXYZ 对齐。初始 `core_pin_tip` 对应 E 点，位于 `(-0.200, 0.200, 0.800)` m，站点局部 `+X` 沿柱向外。`core_pin_base` 对应柱根。
 
 | MuJoCo 关节 | 对应动作 | 行程 |
 | --- | --- | --- |
@@ -100,4 +121,4 @@ ConstraintShift/
 
 ## 当前状态
 
-已建立目录骨架、两份 YAML 配置和科技核心 MuJoCo 模型，并实现 `PinPose`、`PoseSource` 和 `FixedPoseSource`。机械臂基座坐标系下的固定位姿、阶段判据及力控参数待补齐，装配和训练入口尚未实现。配置中的 `null` 和空映射表示待填写项。
+已建立目录骨架、两份 YAML 配置、科技核心与 Zu7 的 MuJoCo 组合场景，并实现 `PinPose`、`PoseSource` 和 `FixedPoseSource`。实物基座坐标系下的固定位姿、阶段判据及力控参数待补齐，装配和训练入口尚未实现。配置中的 `null` 和空映射表示待填写项。

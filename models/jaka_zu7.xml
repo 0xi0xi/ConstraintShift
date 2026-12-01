@@ -1,0 +1,90 @@
+<!-- 六轴运动学、关节限位、质量和惯量取自节卡官方 jaka_zu7.urdf。
+     来源提交 1d8279cd6e23a84c60232d9f806f84a93006f2fc。单位为米、千克和弧度。 -->
+<mujoco model="jaka_zu7">
+  <compiler angle="radian"/>
+
+  <default>
+    <default class="arm">
+      <!-- 阻尼是仿真假设。各连杆的质量和惯量由下方 inertial 给定。 -->
+      <joint type="hinge" axis="0 0 1" limited="true" damping="1"/>
+      <geom type="mesh" mass="0" rgba="0.97255 0.96863 1 1"/>
+    </default>
+  </default>
+
+  <asset>
+    <mesh name="base_mesh" file="jaka_zu7_meshes/Link_0.STL"/>
+    <mesh name="link_1_mesh" file="jaka_zu7_meshes/Link_1.STL"/>
+    <mesh name="link_2_mesh" file="jaka_zu7_meshes/Link_2.STL"/>
+    <mesh name="link_3_mesh" file="jaka_zu7_meshes/Link_3.STL"/>
+    <mesh name="link_4_mesh" file="jaka_zu7_meshes/Link_4.STL"/>
+    <mesh name="link_5_mesh" file="jaka_zu7_meshes/Link_5.STL"/>
+    <mesh name="link_6_mesh" file="jaka_zu7_meshes/Link_6.STL"/>
+  </asset>
+
+  <worldbody>
+    <body name="base" childclass="arm">
+      <inertial pos="0.00282 -0.00019 0.01954" mass="0.9"
+                fullinertia="0.0010785 0.0016396 0.002486 -1.1e-7 -5.94e-6 -4.2e-7"/>
+      <geom name="base_geom" mesh="base_mesh" rgba="0.85882 0.81569 0.72157 1"/>
+
+      <body name="link_1" pos="0 0 0.12015">
+        <joint name="joint_1" range="-6.28 6.28"/>
+        <inertial pos="0 0.00332 -0.00151" mass="4.09"
+                  fullinertia="0.01196 0.011633 0.0082405 -4e-8 1.7e-7 -3.87e-6"/>
+        <geom name="link_1_geom" mesh="link_1_mesh"/>
+
+        <body name="link_2" euler="1.5708 0 0">
+          <joint name="joint_2" range="-1.48 4.62"/>
+          <inertial pos="0.18004 0 -0.14306" mass="9.62"
+                    fullinertia="0.022734 0.24943 0.24327 3.3e-7 1.683e-5 -3e-8"/>
+          <geom name="link_2_geom" mesh="link_2_mesh"/>
+
+          <body name="link_3" pos="0.36 0 0">
+            <joint name="joint_3" range="-3.05 3.05"/>
+            <inertial pos="0.15497 0 -0.01263" mass="2.83"
+                      fullinertia="0.0035755 0.04846 0.047584 6.4e-7 0.0031237 2e-8"/>
+            <geom name="link_3_geom" mesh="link_3_mesh"/>
+
+            <body name="link_4" pos="0.3035 0 -0.11501">
+              <joint name="joint_4" range="-1.48 4.62"/>
+              <inertial pos="0 -0.00589 0.00268" mass="1.58"
+                        fullinertia="0.0026219 0.0014826 0.00254 -3e-8 0 2.412e-5"/>
+              <geom name="link_4_geom" mesh="link_4_mesh"/>
+
+              <body name="link_5" pos="0 -0.1135 0" euler="1.5708 0 0">
+                <joint name="joint_5" range="-6.28 6.28"/>
+                <inertial pos="0 -0.00289 -0.00234" mass="1.6"
+                          fullinertia="0.0032862 0.0014785 0.0032121 3e-8 0 -1.149e-5"/>
+                <geom name="link_5_geom" mesh="link_5_mesh"/>
+
+                <body name="link_6" pos="0 0.107 0" euler="-1.5708 0 0">
+                  <joint name="joint_6" range="-6.28 6.28"/>
+                  <inertial pos="3e-5 -1e-5 -0.02125" mass="0.24"
+                            fullinertia="0.00012272 0.00012361 0.00019362 1.2e-7 1.1e-7 -1.4e-7"/>
+                  <geom name="link_6_geom" mesh="link_6_mesh"/>
+                  <!-- 法兰参考系沿用 URDF 的 Link_6，+Z 指向法兰外侧。 -->
+                  <site name="flange" size="0.006" rgba="0.15 0.60 0.85 1"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <!-- 底座和第一轴壳体在连接处的凸包重叠，过滤这对相邻连杆。 -->
+  <contact>
+    <exclude body1="base" body2="link_1"/>
+  </contact>
+
+  <!-- 六个独立的仿真力矩输入。gear=1 时，ctrl 数值直接对应 N·m。 -->
+  <actuator>
+    <motor name="joint_1_torque" joint="joint_1" gear="1"/>
+    <motor name="joint_2_torque" joint="joint_2" gear="1"/>
+    <motor name="joint_3_torque" joint="joint_3" gear="1"/>
+    <motor name="joint_4_torque" joint="joint_4" gear="1"/>
+    <motor name="joint_5_torque" joint="joint_5" gear="1"/>
+    <motor name="joint_6_torque" joint="joint_6" gear="1"/>
+  </actuator>
+</mujoco>

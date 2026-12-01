@@ -1,0 +1,67 @@
+<mujocoinclude>
+  <!-- 根坐标系以初始装配柱端面中心 E 为原点，局部 +X 沿装配柱向外。 -->
+  <body name="technology_core">
+    <!-- 从初始 E 点向后 169 mm、向上 208 mm 到达 P 轴中心。
+         壳体固定于此，P 轴、滑台和 Q 轴依次嵌套。三个关节均为被动关节，动作顺序由装配程序管理。 -->
+    <frame pos="-0.169 0 0.208">
+      <geom name="core_shell" type="mesh" mesh="core_shell_mesh" rgba="0.17 0.19 0.22 1"/>
+      <geom name="core_left_light" type="box" pos="0.055 -0.1 -0.105" size="0.001 0.013 0.074"
+            rgba="0.85 0.08 0.04 1" contype="0" conaffinity="0" mass="0"/>
+      <geom name="core_right_light" type="box" pos="0.055 0.1 -0.105" size="0.001 0.013 0.074"
+            rgba="0.85 0.08 0.04 1" contype="0" conaffinity="0" mass="0"/>
+
+      <body name="core_pivot_p">
+        <!-- 支架和滑台的质量、惯量及阻尼均为暂定值。
+             绕局部 -Y 正转 90°，装配柱就从朝外转为朝上。 -->
+        <inertial pos="0.015 0 0" mass="0.3" diaginertia="0.0004 0.0004 0.0004"/>
+        <joint name="core_p_hinge" type="hinge" axis="0 -1 0" limited="true"
+               range="0 1.570796326795" damping="0.15"/>
+        <!-- 轴站点的局部 +Z 与对应关节的正转轴向一致，Q 轴站点也采用这个约定。 -->
+        <site name="core_p_axis" zaxis="0 -1 0" size="0.002" rgba="0 0 0 0"/>
+
+        <!-- 柱根在 P 轴前方 69 mm，即 169 mm 减去柱长 100 mm。
+             上翻前沿局部 +Z 滑动 100 mm，柱根从 P 轴下方 208 mm 移到下方 108 mm。 -->
+        <body name="core_carriage" pos="0.069 0 -0.208">
+          <inertial pos="-0.025 0 0" mass="0.2" diaginertia="0.0002 0.0002 0.0002"/>
+          <joint name="core_slide" type="slide" axis="0 0 1" limited="true"
+                 range="0 0.100" damping="4"/>
+
+          <!-- Q 轴在滑台局部坐标系中沿 -Z，距 MARK 板面 54 mm。
+               平移到位并绕 P 轴上翻后，Q 轴沿核心坐标系的 +X，且比 P 轴高 15 mm。 -->
+          <body name="core_pivot_q" pos="-0.054 0 0">
+            <!-- 回中力矩用线性弹簧近似，转到正负 90° 时的力矩大小为 0.3 N·m。 -->
+            <joint name="core_q_hinge" type="hinge" axis="0 0 -1" limited="true"
+                   range="-1.570796326795 1.570796326795" stiffness="0.190985932" damping="0.02"/>
+            <site name="core_q_axis" zaxis="0 0 -1" size="0.002" rgba="0 0 0 0"/>
+
+            <!-- size 给出 18 mm 半径，fromto 给出轴线两端的坐标，相距 100 mm。 -->
+            <geom name="core_pin" type="cylinder" size="0.018" fromto="0.054 0 0 0.154 0 0"
+                  rgba="0.54 0.59 0.65 1" mass="0.25"/>
+            <!-- 两个站点分别标记柱根和柱端，站点局部 +X 沿柱向外。
+                 接机械臂时可读取 core_pin_tip 的世界位姿，再转换到机械臂基座坐标系。 -->
+            <site name="core_pin_base" pos="0.054 0 0" size="0.002" rgba="0 0 0 0"/>
+            <site name="core_pin_tip" pos="0.154 0 0" size="0.002" rgba="0 0 0 0"/>
+
+            <frame pos="0.054 0 0">
+              <geom name="core_mark_plate" type="mesh" mesh="core_mark_plate_mesh"
+                    rgba="0.09 0.11 0.14 1" mass="0.15"/>
+
+              <!-- 图案在底板的 YZ 平面展开，外接尺寸 80 × 80 mm，相邻角标间隔 20 mm。
+                   box 的 size 为各轴半尺寸，灯块沿 +X 略高于底板表面。 -->
+              <geom class="core_mark_light" pos="0.0002 -0.025 0.036" size="0.0002 0.015 0.004"/>
+              <geom class="core_mark_light" pos="0.0002 -0.036 0.021" size="0.0002 0.004 0.011"/>
+              <geom class="core_mark_light" pos="0.0002 -0.025 -0.036" size="0.0002 0.015 0.004"/>
+              <geom class="core_mark_light" pos="0.0002 -0.036 -0.021" size="0.0002 0.004 0.011"/>
+              <geom class="core_mark_light" pos="0.0002 0.025 -0.036" size="0.0002 0.015 0.004"/>
+              <geom class="core_mark_light" pos="0.0002 0.036 -0.021" size="0.0002 0.004 0.011"/>
+              <geom class="core_mark_light" pos="0.0002 0.014 0.036" size="0.0002 0.004 0.004"/>
+              <geom class="core_mark_light" pos="0.0002 0.033 0.036" size="0.0002 0.007 0.004"/>
+              <geom class="core_mark_light" pos="0.0002 0.036 0.029" size="0.0002 0.004 0.003"/>
+              <geom class="core_mark_light" pos="0.0002 0.036 0.014" size="0.0002 0.004 0.004"/>
+            </frame>
+          </body>
+        </body>
+      </body>
+    </frame>
+  </body>
+</mujocoinclude>
