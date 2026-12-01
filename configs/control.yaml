@@ -1,0 +1,10 @@
+# Configuration template. Keep residual corrections disabled for the baseline.
+force_control:
+  gains: {}
+  output_limits: {}
+
+correction:
+  enabled: false
+  limits:
+    insertion: {}
+    upward_rotation: {}

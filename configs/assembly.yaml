@@ -1,0 +1,28 @@
+# Configuration template. Fill in the pose, geometry, and phase parameters.
+pin_pose:
+  source: fixed
+  frame_id: robot_base
+  position_m: null
+  orientation_wxyz: null
+
+geometry: {}
+upward_rotation_phase: null
+
+# Tentative order pending confirmation against the fixture geometry.
+phases:
+  - name: insert
+    target_depth_m: null
+    completion: {}
+    timeout_s: null
+  - name: translate
+    target_distance_m: null
+    completion: {}
+    timeout_s: null
+  - name: rotate_q
+    target_angle_rad: null
+    completion: {}
+    timeout_s: null
+  - name: rotate_p
+    target_angle_rad: null
+    completion: {}
+    timeout_s: null
