@@ -6,23 +6,23 @@ pin_pose:
   orientation_wxyz: null
 
 geometry: {}
-upward_rotation_phase: null
+upward_rotation_phase: rotate_p
 
-# Tentative order pending confirmation against the fixture geometry.
+# RM2027 rulebook, section 5.4.3, assembly steps 2–5.
 phases:
   - name: insert
-    target_depth_m: null
+    target_depth_m: 0.100
     completion: {}
     timeout_s: null
   - name: translate
-    target_distance_m: null
-    completion: {}
-    timeout_s: null
-  - name: rotate_q
-    target_angle_rad: null
+    target_distance_m: 0.100
     completion: {}
     timeout_s: null
   - name: rotate_p
+    target_angle_rad: 1.570796326795
+    completion: {}
+    timeout_s: null
+  - name: rotate_q
     target_angle_rad: null
     completion: {}
     timeout_s: null

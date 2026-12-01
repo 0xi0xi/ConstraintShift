@@ -10,7 +10,7 @@ ConstraintShift/
 ├── assembly/
 │   ├── contracts.py           # 销位姿、机器人状态、力控命令和修正量的数据约定
 │   ├── task/
-│   │   ├── state_machine.py    # 四阶段切换、完成判据、超时和失败退出
+│   │   ├── state_machine.py    # 接收完成信号并推进四个装配阶段
 │   │   ├── geometry.py         # 插入方向、平移方向和 Q/P 旋转轴
 │   │   └── phases.py           # 各阶段的标称力控命令和进度计算
 │   ├── control/
@@ -20,20 +20,25 @@ ConstraintShift/
 │   │   ├── robot.py            # 机械臂状态读取和执行指令接口
 │   │   └── pose_source.py      # 销位姿来源接口和 FixedPoseSource
 │   ├── sim/
-│   │   └── mujoco_robot.py     # 模型加载、状态和力读取、执行与仿真步进
+│   │   ├── mujoco_robot.py     # 模型加载、状态和力读取、执行与仿真步进
+│   │   └── technology_core.py # 根据装配阶段切换科技核心关节锁止
 │   ├── data/
 │   │   └── recorder.py         # 装配轨迹、示教和阶段结果采集
 │   └── learning/
 │       ├── env.py              # 复用装配任务和 MuJoCo 的 RL 环境
 │       └── policy.py           # 将训练后的策略接入残差修正接口
 ├── models/                     # MuJoCo XML 和机械臂、装配机构网格
+│   └── technology_core.xml      # 科技核心、装配柱和三个被动关节
 ├── configs/
 │   ├── assembly.yaml           # 机构几何、固定位姿、阶段目标与切换判据
 │   └── control.yaml            # 力控增益、输出限制和残差修正范围
 ├── scripts/
 │   ├── run_assembly.py         # 运行基线和后续闭环评估的入口
-│   └── train_residual.py       # 训练残差策略的入口
-└── runs/                       # 每次实验的配置快照、轨迹和训练结果
+│   ├── train_residual.py       # 训练残差策略的入口
+│   └── view_technology_core.py # 交互查看科技核心模型
+├── runs/                       # 每次实验的配置快照、轨迹和训练结果
+└── tests/
+    └── test_technology_core_locks.py # 逐阶段验证科技核心关节锁止
 ```
 
 ## 装配流程
@@ -42,7 +47,50 @@ ConstraintShift/
 
 `geometry.py` 根据销位姿与机构几何计算装配方向及两条旋转轴。`phases.py` 根据当前阶段与机器人反馈计算标称力控命令和阶段进度。`correction.py` 对启用阶段的残差做限幅并合成命令，控制器再生成机械臂指令，由 `mujoco_robot.py` 执行并推进仿真。基线使用零修正。
 
-四阶段暂以插入 → 平移 → 绕 Q 轴旋转 → 绕 P 轴旋转为顺序。各阶段按插入深度、平移距离或旋转角度计算进度。状态机根据配置的判据切换阶段，超时或失败时退出。两次旋转的实际顺序、上翻对应的轴及完成判据待机构几何确认。
+四阶段按规则手册的装配流程执行。先插入 100 mm，再平移 100 mm，然后绕 P 轴上翻 90°，最后绕 Q 轴转到指定角度。状态机接收当前阶段的完成信号后推进。完成判据、超时和失败退出由后续装配循环接入。
+
+## 科技核心模型
+
+从 `ConstraintShift/` 运行下面的命令，打开科技核心的交互预览。
+
+```bash
+../.venv/bin/python scripts/view_technology_core.py
+```
+
+- 在 3D 视图中按住左键拖动可旋转视角，按住右键拖动可平移，滚轮可缩放。[MuJoCo 查看器快捷键](https://mujoco.readthedocs.io/en/3.15.0/programming/samples.html#shortcuts)
+- 按空格暂停仿真，展开右侧的 `Joint`，即可拖动关节滑块。依次将 `core_slide` 拖到 `0.100` m、`core_p_hinge` 拖到约 `1.571` rad，再调整 `core_q_hinge`，可按装配顺序查看动作。
+- 按 `Backspace` 恢复初始姿态。
+
+尺寸以 RM2027 规则手册 V1.0.0 页脚第 79–82 页的侧视图、图 5-7 至图 5-9 和表 5-10 为依据，动作顺序见第 85–87 页的装配步骤。壳体采用凸碰撞几何，外轮廓按 307 mm 竖边、259 mm 斜边和图示约 30° 的斜边角建模，正面约宽 448.6 mm、高 566 mm。装配柱直径 36 mm、伸出 100 mm，MARK 灯图案外接尺寸为 80 × 80 mm。
+
+模型使用米和弧度，世界坐标与手册的装配坐标系 OXYZ 对齐。初始 `core_pin_tip` 对应 E 点，位于 `(-0.200, 0.200, 0.800)` m，站点局部 `+X` 沿柱向外。`core_pin_base` 对应柱根。接机械臂时需将站点位姿转换到机器人基座坐标系。
+
+| MuJoCo 关节 | 对应动作 | 行程 |
+| --- | --- | --- |
+| `core_slide` | 初始姿态沿核心局部 `+Z` 平移 | 0–100 mm |
+| `core_p_hinge` | 绕 P 轴上翻，将柱从朝外转为朝上 | 0–90° |
+| `core_q_hinge` | 上翻后绕 Q 轴侧转 | −90° 至 +90° |
+
+侧视图给出 P 轴到初始柱端 169 mm 的轴向距离和 208 mm 的高度差，平移后高度差为 108 mm。上翻后，Q 轴比 P 轴高 15 mm，距 MARK 板面 54 mm。`core_p_axis` 和 `core_q_axis` 两个站点的局部 `+Z` 表示对应关节的正转轴向。
+
+壳体厚度、倒角和 MARK 底板外形按图估计，装配柱按圆柱简化。质量和阻尼为暂定值，Q 轴回中力矩按规则给出的最大值 0.3 N·m 做线性近似。能量单元接触待接入装配场景。
+
+### 分阶段锁止
+
+| 阶段 | 开放的核心关节 | 保持位置 |
+| --- | --- | --- |
+| 插入 | 无，能量单元沿柱轴插入 | 滑台 0 mm，P 和 Q 轴 0° |
+| 平移 | `core_slide` | P 和 Q 轴 0° |
+| 上翻 | `core_p_hinge` | 滑台 100 mm，Q 轴 0° |
+| 侧转 | `core_q_hinge` | 滑台 100 mm，P 轴 90° |
+
+装配循环在初始化和每次成功换阶段后、下一次仿真步进前调用 `locks.apply_phase(data, task.phase)`。`task` 是 `AssemblyStateMachine()`，`locks` 是 `MujocoCoreLocks(model)`。当前阶段完成时，调用 `task.complete_phase(当前阶段)`，返回 `True` 表示该信号已接受。最后一个阶段完成后用 `task.finished` 结束装配循环。每次 `mj_resetData` 后同时重置 `task` 并重新应用插入阶段锁止。
+
+锁止由 MuJoCo 的关节等式约束求解。单独打开模型时约束默认关闭，便于拖动三个关节查看结构。可以从 `ConstraintShift/` 运行下面的测试，逐阶段给各轴施力并检查锁止和开放行程。[MuJoCo 关节约束文档](https://mujoco.readthedocs.io/en/stable/XMLreference.html#equality-joint)
+
+```bash
+../.venv/bin/python -m unittest discover -s tests -v
+```
 
 ## 开发顺序
 
@@ -52,4 +100,4 @@ ConstraintShift/
 
 ## 当前状态
 
-已建立目录骨架与两份 YAML 配置模板，并实现 `PinPose`、`PoseSource` 和 `FixedPoseSource`。其余模块和脚本保留了功能位置。模型、实际固定位姿、机构几何、阶段判据和力控参数待补齐，装配和训练入口尚未实现。配置中的 `null` 和空映射表示待填写项。
+已建立目录骨架、两份 YAML 配置和科技核心 MuJoCo 模型，并实现 `PinPose`、`PoseSource` 和 `FixedPoseSource`。机械臂基座坐标系下的固定位姿、阶段判据及力控参数待补齐，装配和训练入口尚未实现。配置中的 `null` 和空映射表示待填写项。
